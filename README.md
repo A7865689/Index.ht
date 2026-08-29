@@ -1,348 +1,696 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Road Runner</title>
+<meta name="viewport"
+content="width=device-width,initial-scale=1.0,user-scalable=no">
 
-<link rel="manifest" href="manifest.json">
+<title>Coin Catcher</title>
 
 <style>
-* {
-    box-sizing: border-box;
+*{
+  box-sizing:border-box;
 }
 
-body {
-    margin: 0;
-    overflow: hidden;
-    background: #87ceeb;
-    font-family: Arial, sans-serif;
-    touch-action: none;
+html,body{
+  margin:0;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  touch-action:none;
+  font-family:Arial,sans-serif;
+  background:#111;
 }
 
-#game {
-    width: 100vw;
-    height: 100vh;
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(#87ceeb 0%, #dff6ff 45%, #777 45%, #333 100%);
+canvas{
+  display:block;
+  width:100%;
+  height:100%;
 }
 
-.road {
-    position: absolute;
-    left: 15%;
-    width: 70%;
-    height: 100%;
-    background: #444;
+#hud{
+  position:fixed;
+  top:15px;
+  left:15px;
+  right:15px;
+  display:flex;
+  justify-content:space-between;
+  color:white;
+  font-size:20px;
+  font-weight:bold;
+  text-shadow:2px 2px 4px #000;
+  pointer-events:none;
 }
 
-.line {
-    position: absolute;
-    width: 5px;
-    height: 100%;
-    background: white;
-    opacity: .7;
+#menu{
+  position:fixed;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  background:rgba(0,0,0,.75);
+  color:white;
+  text-align:center;
 }
 
-.line1 {
-    left: 33%;
+#menu h1{
+  font-size:40px;
+  margin:10px;
 }
 
-.line2 {
-    left: 66%;
-}
-
-#player {
-    position: absolute;
-    bottom: 80px;
-    left: 44%;
-    width: 45px;
-    height: 65px;
-    background: #e63946;
-    border-radius: 20px;
-    z-index: 10;
-}
-
-.coin {
-    position: absolute;
-    width: 25px;
-    height: 25px;
-    background: gold;
-    border-radius: 50%;
-    border: 3px solid #d99b00;
-}
-
-.obstacle {
-    position: absolute;
-    width: 45px;
-    height: 45px;
-    background: #111;
-    border-radius: 8px;
-}
-
-#score {
-    position: absolute;
-    top: 15px;
-    left: 15px;
-    z-index: 20;
-    color: white;
-    font-size: 24px;
-    font-weight: bold;
-}
-
-#start {
-    position: absolute;
-    inset: 0;
-    z-index: 30;
-    background: rgba(0,0,0,.65);
-    color: white;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-}
-
-#start button {
-    padding: 15px 35px;
-    font-size: 22px;
-    border: none;
-    border-radius: 12px;
-    background: orange;
-}
-
-.controls {
-    position: absolute;
-    bottom: 15px;
-    width: 100%;
-    z-index: 20;
-    text-align: center;
-}
-
-.controls button {
-    width: 65px;
-    height: 55px;
-    margin: 5px;
-    font-size: 25px;
-    border: none;
-    border-radius: 12px;
+#menu button{
+  border:0;
+  border-radius:15px;
+  padding:15px 45px;
+  font-size:22px;
+  font-weight:bold;
+  background:#16c765;
+  color:white;
 }
 </style>
 </head>
 
 <body>
 
-<div id="game">
+<canvas id="game"></canvas>
 
-    <div class="road">
-        <div class="line line1"></div>
-        <div class="line line2"></div>
-    </div>
+<div id="hud">
+  <span id="score">Score: 0</span>
+  <span id="lives">❤️❤️❤️</span>
+  <span id="best">Best: 0</span>
+</div>
 
-    <div id="score">Score: 0</div>
+<div id="menu">
+  <h1>🪙 COIN CATCHER</h1>
 
-    <div id="player"></div>
+  <p>
+    Touch the left or right side<br>
+    to move the basket.
+  </p>
 
-    <div class="controls">
-        <button onclick="moveLeft()">⬅️</button>
-        <button onclick="jump()">⬆️</button>
-        <button onclick="moveRight()">➡️</button>
-    </div>
-
-    <div id="start">
-        <h1>🏃 Road Runner</h1>
-        <p>Coins collect karo aur obstacles se bacho!</p>
-        <button onclick="startGame()">START</button>
-    </div>
-
+  <button id="play">PLAY</button>
 </div>
 
 <script>
 
-let lane = 1;
-let score = 0;
-let playing = false;
-let jumping = false;
+const canvas=
+document.getElementById("game");
 
-const player = document.getElementById("player");
-const game = document.getElementById("game");
+const ctx=
+canvas.getContext("2d");
 
-function setPlayerLane() {
-    const positions = ["25%", "44%", "63%"];
-    player.style.left = positions[lane];
+let W,H;
+
+function resize(){
+
+  W=canvas.width=
+    innerWidth*devicePixelRatio;
+
+  H=canvas.height=
+    innerHeight*devicePixelRatio;
+
+  canvas.style.width=
+    innerWidth+"px";
+
+  canvas.style.height=
+    innerHeight+"px";
+
+  ctx.setTransform(
+    devicePixelRatio,
+    0,
+    0,
+    devicePixelRatio,
+    0,
+    0
+  );
 }
 
-function moveLeft() {
-    if (!playing) return;
+resize();
 
-    if (lane > 0) {
-        lane--;
-        setPlayerLane();
+addEventListener(
+  "resize",
+  resize
+);
+
+
+/* GAME */
+
+let playing=false;
+
+let score=0;
+
+let lives=3;
+
+let best=
+Number(
+  localStorage.getItem(
+    "coinCatcherBest"
+  )
+)||0;
+
+let basket;
+
+let objects=[];
+
+let lastTime=0;
+
+let spawnTimer=0;
+
+let speed=180;
+
+
+/* START */
+
+function startGame(){
+
+  playing=true;
+
+  score=0;
+
+  lives=3;
+
+  objects=[];
+
+  speed=180;
+
+  basket={
+    x:innerWidth/2,
+    y:innerHeight-80,
+    width:100,
+    height:35
+  };
+
+  document
+  .getElementById("menu")
+  .style.display="none";
+
+  updateHUD();
+}
+
+
+/* SPAWN */
+
+function spawn(){
+
+  const coin=
+    Math.random()<0.8;
+
+  objects.push({
+
+    x:
+      25+
+      Math.random()*
+      (innerWidth-50),
+
+    y:-30,
+
+    r:18,
+
+    type:
+      coin
+      ?"coin"
+      :"bomb"
+  });
+}
+
+
+/* DRAW */
+
+function drawBackground(){
+
+  const g=
+    ctx.createLinearGradient(
+      0,
+      0,
+      0,
+      innerHeight
+    );
+
+  g.addColorStop(
+    0,
+    "#173d72"
+  );
+
+  g.addColorStop(
+    1,
+    "#07111f"
+  );
+
+  ctx.fillStyle=g;
+
+  ctx.fillRect(
+    0,
+    0,
+    innerWidth,
+    innerHeight
+  );
+
+
+  /* stars */
+
+  ctx.fillStyle=
+    "rgba(255,255,255,.7)";
+
+  for(
+    let i=0;
+    i<50;
+    i++
+  ){
+
+    const x=
+      (i*97)%innerWidth;
+
+    const y=
+      (i*53)%(
+        innerHeight*.6
+      );
+
+    ctx.fillRect(
+      x,
+      y,
+      2,
+      2
+    );
+  }
+}
+
+
+/* DRAW BASKET */
+
+function drawBasket(){
+
+  const b=basket;
+
+  ctx.fillStyle=
+    "#d88932";
+
+  ctx.beginPath();
+
+  ctx.roundRect(
+    b.x-b.width/2,
+    b.y,
+    b.width,
+    b.height,
+    12
+  );
+
+  ctx.fill();
+
+
+  ctx.strokeStyle=
+    "#f2c27b";
+
+  ctx.lineWidth=5;
+
+  ctx.stroke();
+
+
+  ctx.strokeStyle=
+    "#d88932";
+
+  ctx.lineWidth=8;
+
+  ctx.beginPath();
+
+  ctx.arc(
+    b.x,
+    b.y+5,
+    38,
+    Math.PI,
+    0
+  );
+
+  ctx.stroke();
+}
+
+
+/* DRAW COIN */
+
+function drawCoin(o){
+
+  ctx.fillStyle=
+    "#ffd21a";
+
+  ctx.beginPath();
+
+  ctx.arc(
+    o.x,
+    o.y,
+    o.r,
+    0,
+    Math.PI*2
+  );
+
+  ctx.fill();
+
+
+  ctx.strokeStyle=
+    "#fff3a0";
+
+  ctx.lineWidth=3;
+
+  ctx.stroke();
+
+
+  ctx.fillStyle=
+    "#b77900";
+
+  ctx.font="bold 18px Arial";
+
+  ctx.textAlign="center";
+
+  ctx.textBaseline="middle";
+
+  ctx.fillText(
+    "$",
+    o.x,
+    o.y
+  );
+}
+
+
+/* DRAW BOMB */
+
+function drawBomb(o){
+
+  ctx.fillStyle="#222";
+
+  ctx.beginPath();
+
+  ctx.arc(
+    o.x,
+    o.y,
+    o.r,
+    0,
+    Math.PI*2
+  );
+
+  ctx.fill();
+
+
+  ctx.strokeStyle="#777";
+
+  ctx.lineWidth=3;
+
+  ctx.stroke();
+
+
+  ctx.strokeStyle="#ff5b35";
+
+  ctx.lineWidth=4;
+
+  ctx.beginPath();
+
+  ctx.moveTo(
+    o.x+8,
+    o.y-15
+  );
+
+  ctx.lineTo(
+    o.x+17,
+    o.y-28
+  );
+
+  ctx.stroke();
+
+
+  ctx.fillStyle="#ff3b20";
+
+  ctx.beginPath();
+
+  ctx.arc(
+    o.x+18,
+    o.y-30,
+    5,
+    0,
+    Math.PI*2
+  );
+
+  ctx.fill();
+}
+
+
+/* COLLISION */
+
+function hit(o){
+
+  return(
+    o.x>basket.x-basket.width/2 &&
+    o.x<basket.x+basket.width/2 &&
+    o.y+o.r>basket.y &&
+    o.y-o.r<
+      basket.y+basket.height
+  );
+}
+
+
+/* HUD */
+
+function updateHUD(){
+
+  document
+  .getElementById("score")
+  .innerText=
+    "Score: "+score;
+
+  document
+  .getElementById("lives")
+  .innerText=
+    "❤️".repeat(lives);
+
+  document
+  .getElementById("best")
+  .innerText=
+    "Best: "+best;
+}
+
+
+/* GAME LOOP */
+
+function loop(time){
+
+  requestAnimationFrame(loop);
+
+  const delta=
+    Math.min(
+      (time-lastTime)/1000,
+      .05
+    );
+
+  lastTime=time;
+
+
+  drawBackground();
+
+
+  if(!playing)
+    return;
+
+
+  spawnTimer+=delta;
+
+
+  if(
+    spawnTimer>
+    Math.max(
+      .3,
+      .8-score/500
+    )
+  ){
+
+    spawnTimer=0;
+
+    spawn();
+  }
+
+
+  /* OBJECTS */
+
+  for(
+    let i=objects.length-1;
+    i>=0;
+    i--
+  ){
+
+    const o=objects[i];
+
+    o.y+=
+      speed*delta;
+
+    if(hit(o)){
+
+      if(o.type==="coin"){
+
+        score++;
+
+      }else{
+
+        lives--;
+
+      }
+
+      objects.splice(i,1);
+
+      updateHUD();
+
+      if(lives<=0){
+
+        endGame();
+
+      }
+
+      continue;
     }
-}
 
-function moveRight() {
-    if (!playing) return;
 
-    if (lane < 2) {
-        lane++;
-        setPlayerLane();
+    if(
+      o.y>
+      innerHeight+50
+    ){
+
+      objects.splice(i,1);
     }
+  }
+
+
+  speed+=
+    delta*4;
+
+
+  for(
+    const o of objects
+  ){
+
+    if(o.type==="coin")
+      drawCoin(o);
+    else
+      drawBomb(o);
+  }
+
+
+  drawBasket();
+
+  updateHUD();
 }
 
-function jump() {
-    if (!playing || jumping) return;
 
-    jumping = true;
+/* GAME OVER */
 
-    player.style.transform = "translateY(-130px)";
+function endGame(){
 
-    setTimeout(() => {
-        player.style.transform = "translateY(0)";
-        jumping = false;
-    }, 600);
+  playing=false;
+
+  if(score>best){
+
+    best=score;
+
+    localStorage.setItem(
+      "coinCatcherBest",
+      best
+    );
+  }
+
+
+  document
+  .getElementById("menu")
+  .style.display="flex";
+
+  document
+  .querySelector("#menu h1")
+  .innerText=
+    "💥 GAME OVER";
+
+  document
+  .querySelector("#menu p")
+  .innerHTML=
+    "Score: "+
+    score+
+    "<br>Best: "+
+    best;
+
+  document
+  .getElementById("play")
+  .innerText=
+    "PLAY AGAIN";
 }
 
-function createCoin() {
 
-    if (!playing) return;
+/* TOUCH */
 
-    const coin = document.createElement("div");
-    coin.className = "coin";
+canvas.addEventListener(
+  "touchstart",
+  e=>{
 
-    const lanes = ["25%", "44%", "63%"];
-    coin.style.left = lanes[Math.floor(Math.random() * 3)];
-    coin.style.top = "-30px";
+    if(!playing)return;
 
-    game.appendChild(coin);
+    const x=
+      e.touches[0].clientX;
 
-    let y = -30;
+    basket.x=x;
+  },
+  {passive:false}
+);
 
-    const fall = setInterval(() => {
 
-        if (!playing) {
-            clearInterval(fall);
-            coin.remove();
-            return;
-        }
+canvas.addEventListener(
+  "touchmove",
+  e=>{
 
-        y += 6;
-        coin.style.top = y + "px";
+    if(!playing)return;
 
-        if (y > window.innerHeight) {
-            clearInterval(fall);
-            coin.remove();
-        }
+    e.preventDefault();
 
-        const p = player.getBoundingClientRect();
-        const c = coin.getBoundingClientRect();
+    const x=
+      e.touches[0].clientX;
 
-        if (
-            p.left < c.right &&
-            p.right > c.left &&
-            p.top < c.bottom &&
-            p.bottom > c.top
-        ) {
-            score += 10;
-            document.getElementById("score").innerText =
-                "Score: " + score;
+    basket.x=
+      Math.max(
+        basket.width/2,
+        Math.min(
+          innerWidth-
+          basket.width/2,
+          x
+        )
+      );
+  },
+  {passive:false}
+);
 
-            clearInterval(fall);
-            coin.remove();
-        }
 
-    }, 30);
-}
+/* MOUSE */
 
-function createObstacle() {
+canvas.addEventListener(
+  "mousemove",
+  e=>{
 
-    if (!playing) return;
+    if(!playing)return;
 
-    const obstacle = document.createElement("div");
-    obstacle.className = "obstacle";
+    basket.x=
+      Math.max(
+        basket.width/2,
+        Math.min(
+          innerWidth-
+          basket.width/2,
+          e.clientX
+        )
+      );
+  }
+);
 
-    const lanes = ["25%", "44%", "63%"];
-    obstacle.style.left = lanes[Math.floor(Math.random() * 3)];
-    obstacle.style.top = "-50px";
 
-    game.appendChild(obstacle);
+/* PLAY */
 
-    let y = -50;
+document
+.getElementById("play")
+.addEventListener(
+  "click",
+  startGame
+);
 
-    const fall = setInterval(() => {
 
-        if (!playing) {
-            clearInterval(fall);
-            obstacle.remove();
-            return;
-        }
+requestAnimationFrame(loop);
 
-        y += 7;
-        obstacle.style.top = y + "px";
-
-        if (y > window.innerHeight) {
-            clearInterval(fall);
-            obstacle.remove();
-        }
-
-        const p = player.getBoundingClientRect();
-        const o = obstacle.getBoundingClientRect();
-
-        if (
-            p.left < o.right &&
-            p.right > o.left &&
-            p.top < o.bottom &&
-            p.bottom > o.top &&
-            !jumping
-        ) {
-            gameOver();
-            clearInterval(fall);
-        }
-
-    }, 30);
-}
-
-function startGame() {
-
-    score = 0;
-    lane = 1;
-    playing = true;
-
-    document.getElementById("score").innerText =
-        "Score: 0";
-
-    document.getElementById("start").style.display =
-        "none";
-
-    setPlayerLane();
-
-    setInterval(createCoin, 900);
-    setInterval(createObstacle, 1400);
-}
-
-function gameOver() {
-
-    playing = false;
-
-    alert("Game Over! Your Score: " + score);
-
-    location.reload();
-}
-
-document.addEventListener("keydown", function(e) {
-
-    if (e.key === "ArrowLeft") moveLeft();
-    if (e.key === "ArrowRight") moveRight();
-    if (e.key === "ArrowUp" || e.key === " ") jump();
-
-});
-
-</script>
-
-<script>
-if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("service-worker.js");
-}
 </script>
 
 </body>
